@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ゆめどく100</title>
+<style>
+  :root{
+    --sky:#9ED9F5;
+    --lavender:#CCBFF2;
+    --pink:#FACCDB;
+    --base:#FFFFFF;
+    --text:#403859;
+    --textSub:#8C85A6;
+    --card: rgba(255,255,255,0.85);
+    --radius-card:24px;
+    --radius-btn:28px;
+    --shadow: 0 8px 20px rgba(120,110,160,0.18);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;}
+  body{
+    font-family:"Hiragino Maru Gothic ProN","Yuji Syuku","Rounded Mplus 1c","Hiragino Sans",sans-serif;
+    background:linear-gradient(to bottom, var(--sky) 0%, var(--lavender) 55%, var(--base) 100%);
+    color:var(--text);
+    position:relative;
+    width:100%;
+    height:100vh;
+  }
+  #app{position:relative; width:100%; height:100%; max-width:480px; margin:0 auto; overflow:hidden;}
+
+  /* ---------- 雲 ---------- */
+  .cloud{
+    position:absolute; opacity:.85; pointer-events:none; filter:drop-shadow(0 2px 4px rgba(0,0,0,0.05));
+    animation-name:driftCloud; animation-timing-function:linear; animation-iteration-count:infinite;
+  }
+  @keyframes driftCloud{
+    from{ transform:translateX(-140px); }
+    to{ transform:translateX(calc(100vw + 140px)); }
+  }
+  .cloud svg{width:100%; height:100%; display:block;}
+
+  /* ---------- 画面切り替え ---------- */
+  .screen{
+    position:absolute; inset:0; display:none; flex-direction:column;
+    padding:20px 20px calc(20px + env(safe-area-inset-bottom));
+    overflow-y:auto;
+  }
+  .screen.active{display:flex;}
+
+  h1,h2,h3{margin:0; font-weight:800;}
+  .title-lg{font-size:26px;}
+  .title-md{font-size:20px;}
+  .caption{font-size:13px; color:var(--textSub);}
+  .body-text{font-size:16px; font-weight:600;}
+
+  /* ---------- 共通コンポーネント ---------- */
+  .card{
+    background:var(--card); border-radius:var(--radius-card); padding:16px; box-shadow:var(--shadow);
+  }
+  .btn{
+    display:flex; align-items:center; justify-content:center; gap:6px;
+    min-height:60px; border:none; border-radius:var(--radius-btn);
+    font-family:inherit; font-size:18px; font-weight:800; color:#fff;
+    background:linear-gradient(135deg, var(--pink), #f7b8ce);
+    box-shadow:0 6px 16px rgba(250,140,180,0.35);
+    cursor:pointer; width:100%;
+    transition:transform .15s ease;
+  }
+  .btn:active{ transform:scale(.95); }
+  .btn.secondary{ background:linear-gradient(135deg, var(--sky), #7fc4ea); box-shadow:0 6px 16px rgba(120,180,220,0.35); }
+  .btn:disabled{ opacity:.45; box-shadow:none; }
+
+  .icon-btn{
+    flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px;
+    min-height:60px; border-radius:var(--radius-btn); background:var(--card); box-shadow:var(--shadow);
+    border:none; font-family:inherit; color:var(--text); font-size:12px; font-weight:700; cursor:pointer;
+  }
+  .icon-btn svg{width:22px;height:22px;}
+
+  .top-row{ display:flex; align-items:center; justify-content:space-between; }
+  .back-btn{ background:none; border:none; font-size:22px; color:var(--textSub); cursor:pointer; padding:6px; }
+
+  /* ---------- ホーム ---------- */
+  #screen-home{ justify-content:flex-start; }
+  .home-header{ display:flex; justify-content:space-between; align-items:flex-start; }
+  .speech-bubble{
+    align-self:center; margin-top:10px; background:var(--card); border-radius:var(--radius-card);
+    padding:10px 16px; font-size:15px; font-weight:700; box-shadow:0 6px 12px rgba(0,0,0,0.08); text-align:center;
+    max-width:90%;
+  }
+  .unicorn-wrap{ display:flex; justify-content:center; margin:6px 0; cursor:pointer; }
+  .unicorn-wrap svg{ width:200px; height:200px; animation:floatY 2.2s ease-in-out infinite; }
+  @keyframes floatY{ 0%,100%{transform:translateY(6px);} 50%{transform:translateY(-10px);} }
+  .unicorn-wrap.celebrate svg{ animation:none; transform:scale(1.15); transition:transform .3s; }
+
+  .candy-hint{ text-align:center; font-size:12px; color:var(--textSub); margin-bottom:8px; }
+
+  .progress-row{ display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+  .progress-track{ height:14px; border-radius:99px; background:rgba(158,217,245,0.3); overflow:hidden; }
+  .progress-fill{
+    height:100%; border-radius:99px;
+    background:linear-gradient(90deg,#ff9e9e,#ffcc8c,#fff29c,#a6e6a6,#9ed9f5,#b3b3f2,#d9b3ea);
+    transition:width .5s ease;
+  }
+
+  .nav-row{ display:flex; gap:8px; margin-top:10px; }
+
+  /* ---------- 読書登録 ---------- */
+  .reg-step{ flex:1; display:none; flex-direction:column; align-items:center; justify-content:center; gap:18px; text-align:center; }
+  .reg-step.active{ display:flex; }
+  #titleInput{
+    width:100%; max-width:280px; padding:16px; font-size:17px; font-weight:700; text-align:center;
+    border:none; border-radius:var(--radius-card); background:var(--card); box-shadow:var(--shadow);
+    font-family:inherit; color:var(--text);
+  }
+  #titleInput:focus{ outline:2px solid var(--sky); }
+  .rating-row{ display:flex; gap:14px; }
+  .rating-btn{
+    width:96px; height:110px; border:none; border-radius:var(--radius-card); background:var(--card);
+    box-shadow:var(--shadow); display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:8px; cursor:pointer; font-family:inherit;
+  }
+  .rating-btn .emoji{ font-size:40px; }
+  .rating-btn .label{ font-size:12px; font-weight:700; }
+  .reward-badges{ display:flex; gap:14px; }
+  .reward-badge{ background:var(--card); border-radius:var(--radius-card); padding:14px 18px; box-shadow:var(--shadow); text-align:center;}
+  .reward-badge .emoji{ font-size:30px; display:block; }
+  .reward-badge .label{ font-size:12px; font-weight:700; margin-top:4px; }
+
+  /* ---------- 本棚 / 一覧系 ---------- */
+  .list-header{ text-align:center; font-size:18px; font-weight:800; margin:8px 0 12px; }
+  .book-row{ display:flex; align-items:center; gap:12px; background:var(--card); border-radius:var(--radius-card);
+    padding:12px 14px; box-shadow:var(--shadow); margin-bottom:8px; }
+  .book-row .emoji{ font-size:26px; }
+  .book-row .info{ flex:1; min-width:0; }
+  .book-row .info .name{ font-size:15px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .book-row .info .date{ font-size:11px; color:var(--textSub); }
+  .empty-state{ text-align:center; margin-top:60px; color:var(--textSub); }
+  .empty-state .emoji{ font-size:48px; display:block; margin-bottom:10px; }
+
+  /* ---------- グリッド系(おともだち/おへや/ガチャ) ---------- */
+  .grid{ display:grid; gap:10px; margin-top:10px; }
+  .grid.cols2{ grid-template-columns:1fr 1fr; }
+  .grid.cols3{ grid-template-columns:1fr 1fr 1fr; }
+  .grid.cols5{ grid-template-columns:repeat(5,1fr); }
+  .gallery-card{ background:var(--card); border-radius:var(--radius-card); padding:8px; text-align:center; box-shadow:var(--shadow); }
+  .gallery-card svg{ width:90px; height:90px; }
+  .gallery-card.locked svg{ filter:grayscale(1); opacity:.3; }
+  .gallery-card .cap{ font-size:11px; font-weight:700; color:var(--textSub); margin-top:2px; }
+  .furniture-card{ background:var(--card); border-radius:16px; padding:10px 4px; text-align:center; box-shadow:var(--shadow); min-height:74px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;}
+  .furniture-card .emoji{ font-size:28px; }
+  .furniture-card .cap{ font-size:11px; color:var(--textSub); }
+  .stamp{ width:44px; height:44px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:24px; }
+  .stamp.on{ background:rgba(250,204,219,0.4); }
+
+  /* ---------- ガチャ ---------- */
+  .coin-badge{ display:flex; align-items:center; justify-content:center; gap:6px; font-weight:800; font-size:18px; margin-bottom:8px;}
+  .gacha-machine{ width:150px; height:150px; margin:0 auto 14px; border-radius:50%; background:rgba(204,191,242,0.5);
+    display:flex; align-items:center; justify-content:center; font-size:64px; }
+  .gacha-actions{ display:flex; gap:10px; }
+  .gacha-result{
+    position:absolute; left:50%; top:40%; transform:translate(-50%,-50%) scale(.7); background:var(--card);
+    border-radius:var(--radius-card); padding:24px 30px; box-shadow:0 12px 30px rgba(0,0,0,0.25); text-align:center;
+    opacity:0; pointer-events:none; transition:all .35s ease;
+  }
+  .gacha-result.show{ opacity:1; transform:translate(-50%,-50%) scale(1); }
+  .gacha-result .emoji{ font-size:56px; display:block; }
+
+  /* ---------- 保護者画面 ---------- */
+  .parent-input{
+    width:160px; padding:12px; text-align:center; font-size:20px; letter-spacing:6px;
+    border:2px solid #ddd; border-radius:12px; font-family:inherit; margin:6px 0;
+  }
+  .parent-err{ color:#c0455a; font-size:13px; }
+  .stat-row{ display:flex; justify-content:space-between; padding:10px 4px; border-bottom:1px solid #eee; font-size:15px;}
+  .stat-row b{ font-weight:800; }
+  .history-row{ display:flex; align-items:center; gap:10px; padding:8px 4px; border-bottom:1px solid #f0f0f0; }
+  .history-row .name{ font-size:14px; font-weight:600; }
+  .history-row .date{ font-size:11px; color:#999; }
+  .section-title{ font-size:15px; font-weight:800; color:var(--textSub); margin:16px 0 4px; }
+
+  /* ---------- 進化演出 ---------- */
+  #evolutionOverlay{
+    position:absolute; inset:0; background:rgba(0,0,0,0.4); display:none; align-items:center; justify-content:center;
+    flex-direction:column; gap:14px; z-index:50; text-align:center;
+  }
+  #evolutionOverlay.show{ display:flex; }
+  #evolutionOverlay .title-lg{ color:#fff; }
+  #evolutionOverlay svg{ width:180px; height:180px; }
+  .confetti-piece{ position:absolute; top:-40px; font-size:22px; animation:fall linear forwards; }
+  @keyframes fall{ to{ transform:translateY(110vh) rotate(360deg); opacity:.9; } }
+
+  /* PIN screen won't overflow */
+  #screen-parentGate{ align-items:center; justify-content:center; text-align:center; gap:10px; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ ホーム ============ -->
+  <section id="screen-home" class="screen active">
+    <div class="cloud-layer" id="cloudLayer"></div>
+    <div class="home-header">
+      <div>
+        <h2 id="unicornName" class="title-md">あおぞら</h2>
+        <div class="caption" id="stageLabel">あかちゃん</div>
+      </div>
+      <button class="back-btn" id="parentEntryBtn" title="ほごしゃ" aria-label="ほごしゃ画面">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#8C85A6" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
+      </button>
+    </div>
+
+    <div class="speech-bubble" id="phraseBubble">きょうは どんなほんを よむ？</div>
+
+    <div class="unicorn-wrap" id="unicornWrap" role="button" aria-label="あおぞらに きゃんでぃを あげる"></div>
+
+    <div class="candy-hint" id="candyHint">⭐️ ほしキャンディ 0 こ ・ タップして あげてみよう</div>
+
+    <div class="card">
+      <div class="progress-row">
+        <span class="caption">よんだ ほん</span>
+        <span class="body-text" id="progressText">0 / 100</span>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+    </div>
+
+    <button class="btn" id="readBtn" style="margin-top:14px;">ほんを よんだ！</button>
+
+    <div style="flex:1"></div>
+
+    <div class="nav-row">
+      <button class="icon-btn" data-nav="bookshelf">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#403859" stroke-width="2"><path d="M4 19V5a1 1 0 0 1 1-1h3v16H5a1 1 0 0 1-1-1Z"/><path d="M11 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4Z"/><path d="M18 6l2 .5v12l-2 .5Z"/></svg>
+        ほんだな
+      </button>
+      <button class="icon-btn" data-nav="friends">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#403859" stroke-width="2"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.5 3-5.5 6-5.5s6 2 6 5.5"/><path d="M14.5 20c.3-2.6 2-4 4-4"/></svg>
+        おともだち
+      </button>
+      <button class="icon-btn" data-nav="rewards">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#403859" stroke-width="2"><rect x="4" y="9" width="16" height="11" rx="1"/><path d="M4 13h16"/><path d="M12 9v11"/><path d="M12 9C9 9 8 4 12 4s3 5 0 5Z"/></svg>
+        ごほうび
+      </button>
+      <button class="icon-btn" data-nav="gacha">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#403859" stroke-width="2"><path d="M3 9l9-5 9 5-9 5-9-5Z"/><path d="M3 9v6l9 5 9-5V9"/></svg>
+        ガチャ
+      </button>
+    </div>
+  </section>
+
+  <!-- ============ 読書登録 ============ -->
+  <section id="screen-bookReg" class="screen">
+    <div class="top-row"><span></span><button class="back-btn" id="regCloseBtn">✕</button></div>
+
+    <div class="reg-step active" id="regStepTitle">
+      <h2 class="title-md">なんの ほんを よんだ？</h2>
+      <input id="titleInput" placeholder="ほんの なまえ" maxlength="40">
+      <button class="btn" id="regNextBtn" style="max-width:260px;" disabled>つぎへ</button>
+    </div>
+
+    <div class="reg-step" id="regStepRating">
+      <h2 class="title-md">おもしろかった？</h2>
+      <div class="rating-row">
+        <button class="rating-btn" data-rating="good"><span class="emoji">😆</span><span class="label">おもしろかった！</span></button>
+        <button class="rating-btn" data-rating="neutral"><span class="emoji">🙂</span><span class="label">ふつう</span></button>
+        <button class="rating-btn" data-rating="bad"><span class="emoji">😶</span><span class="label">うーん…</span></button>
+      </div>
+    </div>
+
+    <div class="reg-step" id="regStepReward">
+      <span style="font-size:56px;">🎉</span>
+      <h2 class="title-md">よんでくれて ありがとう！</h2>
+      <div class="reward-badges">
+        <div class="reward-badge"><span class="emoji">⭐️</span><span class="label">ほしキャンディ +1</span></div>
+        <div class="reward-badge"><span class="emoji">🎟️</span><span class="label">ガチャコイン +1</span></div>
+      </div>
+      <button class="btn secondary" id="regCloseBtn2" style="max-width:220px;">とじる</button>
+    </div>
+  </section>
+
+  <!-- ============ 本棚 ============ -->
+  <section id="screen-bookshelf" class="screen">
+    <div class="top-row"><button class="back-btn" data-nav="home">←</button><span></span></div>
+    <div class="list-header" id="bookshelfHeader">0 / 100 さつ</div>
+    <div id="bookshelfList"></div>
+  </section>
+
+  <!-- ============ おともだち ============ -->
+  <section id="screen-friends" class="screen">
+    <div class="top-row"><button class="back-btn" data-nav="home">←</button><span></span></div>
+    <div class="list-header">あおぞらの そだった すがた</div>
+    <div class="grid cols2" id="friendsGrid"></div>
+  </section>
+
+  <!-- ============ ごほうび ============ -->
+  <section id="screen-rewards" class="screen">
+    <div class="top-row"><button class="back-btn" data-nav="home">←</button><span></span></div>
+    <div class="list-header">ごほうび</div>
+
+    <div class="card">
+      <h3 class="title-md" style="margin-bottom:8px;">スタンプ</h3>
+      <div class="grid cols5" id="stampGrid"></div>
+    </div>
+
+    <div class="card" style="margin-top:12px; display:flex; align-items:center; gap:12px;">
+      <span style="font-size:36px;" id="masterEmoji">🏆</span>
+      <div>
+        <div class="body-text">どくしょマスター</div>
+        <div class="caption" id="masterCaption">100さつで もらえるよ</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:12px;">
+      <h3 class="title-md">おへや</h3>
+      <div class="caption" id="roomCaption">100さつで ゆめの おへやが かんせいするよ</div>
+      <div class="grid cols3" id="furnitureGrid"></div>
+    </div>
+  </section>
+
+  <!-- ============ ガチャ ============ -->
+  <section id="screen-gacha" class="screen" style="position:relative;">
+    <div class="top-row"><button class="back-btn" data-nav="home">←</button><span></span></div>
+    <div class="coin-badge">🎟️ ガチャコイン <span id="coinCount">0</span></div>
+    <div class="gacha-machine">🎁</div>
+    <div class="gacha-actions">
+      <button class="btn" id="freeGachaBtn">むりょう ガチャ</button>
+      <button class="btn secondary" id="coinGachaBtn">コインで ガチャ</button>
+    </div>
+    <div class="section-title">コレクション</div>
+    <div class="grid cols5" id="gachaCollectionGrid"></div>
+    <div class="gacha-result" id="gachaResult"><span class="emoji" id="gachaResultEmoji">🎀</span><span class="body-text" id="gachaResultLabel">リボン</span></div>
+  </section>
+
+  <!-- ============ 保護者PINゲート ============ -->
+  <section id="screen-parentGate" class="screen">
+    <div class="top-row" style="width:100%;"><button class="back-btn" data-nav="home">←</button><span></span></div>
+    <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="#8C85A6" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+    <div id="pinPrompt" class="body-text">PINコードを せっていしてください</div>
+    <input type="password" inputmode="numeric" maxlength="4" class="parent-input" id="pinInput" placeholder="＊＊＊＊">
+    <input type="password" inputmode="numeric" maxlength="4" class="parent-input" id="pinConfirmInput" placeholder="かくにん" style="display:none;">
+    <div class="parent-err" id="pinError"></div>
+    <button class="btn secondary" id="pinSubmitBtn" style="max-width:200px;">せっていする</button>
+  </section>
+
+  <!-- ============ 保護者ダッシュボード ============ -->
+  <section id="screen-parentDashboard" class="screen">
+    <div class="top-row"><button class="back-btn" data-nav="home">←</button><span></span></div>
+    <div class="list-header">よみきろく</div>
+    <div id="saveWarningBanner" style="display:none; background:#FFF3E0; border-radius:14px; padding:10px 12px; font-size:12px; color:#8a5a1c; margin-bottom:10px;">
+      ⚠️ きろくの ほぞんに もんだいが あります。アプリを ひらきなおしてみてください。なおらない場合は しばらくしてから もう一度 おためしください。
+    </div>
+    <div class="section-title">どくしょ さっすう</div>
+    <div class="stat-row"><span>きょう</span><b id="statToday">0 さつ</b></div>
+    <div class="stat-row"><span>こんしゅう</span><b id="statWeek">0 さつ</b></div>
+    <div class="stat-row"><span>こんげつ</span><b id="statMonth">0 さつ</b></div>
+    <div class="stat-row"><span>ごうけい</span><b id="statTotal">0 さつ</b></div>
+    <div class="section-title">りれき</div>
+    <div id="historyList"></div>
+  </section>
+
+  <div id="evolutionOverlay">
+    <div id="confettiLayer" style="position:absolute; inset:0; overflow:hidden;"></div>
+    <div class="title-lg">しんか した！</div>
+    <div id="evoUnicorn"></div>
+    <div class="title-md" style="color:#fff;" id="evoStageName"></div>
+    <button class="btn" id="evoCloseBtn" style="max-width:180px;">やった！</button>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   ゆめどく100 Web版
+   - iOS(SwiftUI)版と同じ設計思想: 進化段階は冊数から常に計算。
+   - 永続化は window.storage(個人データ, shared=false)を使用。
+============================================================ */
+
+const STORAGE_KEY = 'yumedoku100-state';
+
+const DAILY_PHRASES = [
+"きょうは どんなほんを よむ？","きみに あえて うれしい！","まってたよ！","いっしょに がんばろう！",
+"きょうも げんきいっぱい！","ほんの せかいに いこう！","どんな おはなしか きかせて！","きみと いっしょが たのしいな",
+"そらは きょうも きれいだよ","くもの うえは きもちいいね","にじが でてる きがする！","ぼく、きみを おうえんしてるよ",
+"きょうも いちにち がんばろうね","ほんを よむと げんきが でるよ","つぎは どんな ぼうけんかな？","きみの えがお だいすき！",
+"また あたらしい おはなし きかせてね","ほしが またたいてる みたい","ゆめの なかで あそぼうか","きょうも いっぱい よもうね",
+"あたらしい ともだち できるかな","どんな きもちに なったか おしえて","きょうの おはなし どうだった？","きみと ふれあうと うれしいな",
+"ぼくの たてがみ みてみて！","きょうは いい てんきだね","ほんだなに あたらしい ほん ふえたね","がんばりやさんの きみが すき",
+"つぎの れべるアップ たのしみ！","きょうも すてきな いちにちに なりますように","きみの こえが きこえて うれしいよ","おはなしの つづき きになるね",
+"どんな しゅじんこうが でてきた？","きょうも ぐっすり ねむれそう","ほんを よむと あたまが すっきりするね","きみと であえて しあわせだよ",
+"また あした も よもうね","きらきら してる きがする","ぼくも おはなし だいすき！","きょうは どんな ぼうけんだった？",
+"たのしい きもちを わけてね","ゆめの くにへ しゅっぱつだ！","きみは とっても がんばりやさん","つぎは なんの ほんに するの？",
+"おひさまが きらきら してるよ","かぜが きもちいい きょうだね","きみの えがお みると げんきになるよ","ぼくも いっしょに よみたいな",
+"どんな いろの おはなしだった？","きょうも いっぽ すすめたね","きみと はなすの たのしいな","つぎの ページ めくってみよう",
+"おはなしの せかいへ ようこそ","きょうは どんな はっけんが あった？","ぼくの つばさ もうすぐ はえるかな","きみが よむと ぼくも うれしいよ",
+"きらきらぼし みえるかな","ゆめは どんどん おおきくなるね","きょうも ひとつ おはなし ふえたね","きみと すごす じかん たいせつだよ",
+"つぎは どんな せかいに いこうか","がんばる きみを ずっと みてるよ","ほんだなが にぎやかに なってきたね","きょうの きぶんは どうかな？",
+"たのしい おはなし まってるよ","きみの こえで おしえてほしいな","そらの うえは とても しずかだよ","ぼくと いっしょに おおきくなろう",
+"きょうも ありがとう","きみが いると げんきが でるよ","つぎの おはなしも たのしみだね","ほんを とじたあと どんな きもち？",
+"きょうも たくさん がんばったね","くもが ゆっくり ながれてるね","きみと よむじかん だいすき","つぎの れべるが たのしみだね",
+"おはなしの なかの ともだち できた？","きょうは どんな ぼうけんに でかけた？","ぼくの ほし きゃんでぃ みてみて","きみは まいにち がんばってるね",
+"たのしい きもち わすれないでね","きょうも いっしょに おおきくなろう","つぎは どんな キャラクターに あえるかな","ゆめの おうち もうすぐ できるかな",
+"きみの がんばりを おぼえてるよ","そらを とべたら どこに いきたい？","きょうの ぼうけんは どうだった？","ほんの なかの せかい すてきだね",
+"きみと いっしょに よむと たのしいな","つぎは どんな いろの ほんかな","きょうも すてきな はっけんが あったね","ぼくも もっと おおきくなりたいな",
+"きみの えがおが いちばん すき","きょうは どんな きもちに なった？","また あたらしい おはなし よもうね","ほんを よむと せかいが ひろがるね",
+"きみと のんびり すごすの すきだよ","つぎの ページには なにが あるかな","きょうも おつかれさま","ぼくたち、なかよしだね",
+"きみの がんばりに ほしが ひかったよ","たのしい きぶんの まま ねむろうね","きょうも いい いちにちに なったね","つぎは どんな おともだちに あえるかな",
+"きみと このじかんが たからものだよ","ほんの せかいで まってるね","きょうも いっぽずつ すすんでるね","また あした ね！"
+];
+
+const STAGES = [
+  {threshold:0,  key:"baby",         title:"あかちゃん"},
+  {threshold:10, key:"wingsGrown",   title:"はねが はえた"},
+  {threshold:20, key:"shiningMane",  title:"たてがみが ひかる"},
+  {threshold:30, key:"flowerCrown",  title:"はなかんむり"},
+  {threshold:40, key:"rainbowHouse", title:"にじの おうち"},
+  {threshold:50, key:"friendAppears",title:"おともだち とうじょう"},
+  {threshold:60, key:"canFly",       title:"そらを とべる"},
+  {threshold:70, key:"canUseMagic",  title:"まほうが つかえる"},
+  {threshold:80, key:"princess",     title:"プリンセス"},
+  {threshold:90, key:"queen",        title:"じょおう"},
+  {threshold:100,key:"rainbowGuardian",title:"にじの まもりがみ"},
+];
+
+const FURNITURE = [
+  {threshold:10, name:"ベッド", emoji:"🛏️"},
+  {threshold:20, name:"ぬいぐるみ", emoji:"🧸"},
+  {threshold:30, name:"ソファ", emoji:"🛋️"},
+  {threshold:40, name:"はな", emoji:"🌷"},
+  {threshold:50, name:"かがみ", emoji:"🪞"},
+  {threshold:60, name:"つくえ", emoji:"🪑"},
+];
+
+const GACHA_KINDS = [
+  {key:"ribbon", name:"リボン", emoji:"🎀"},
+  {key:"crown", name:"おうかん", emoji:"👑"},
+  {key:"wing", name:"はね", emoji:"🪽"},
+  {key:"wand", name:"ステッキ", emoji:"🪄"},
+  {key:"flower", name:"おはな", emoji:"🌸"},
+  {key:"furniture", name:"かぐ", emoji:"🪑"},
+  {key:"rainbow", name:"にじ", emoji:"🌈"},
+];
+
+function defaultState(){
+  return {
+    profile:{
+      name:"あおぞら",
+      starCandy:0,
+      gachaCoin:0,
+      lastFreeGachaDate:null,
+      lastCelebratedStage:0,
+      pinHash:null,
+    },
+    books:[],       // {id,title,rating,date}
+    gachaItems:[],  // {id,kind,date}
+  };
+}
+
+let state = defaultState();
+
+/* ---------------- 永続化 ---------------- */
+async function loadState(){
+  for(let attempt=0; attempt<2; attempt++){
+    try{
+      const res = await window.storage.get(STORAGE_KEY, false);
+      if(res && res.value){
+        const parsed = JSON.parse(res.value);
+        state = Object.assign(defaultState(), parsed);
+      }
+      return; // 成功(または「キーが無い=初回起動」も正常系として扱う)
+    }catch(e){
+      if(attempt === 0){
+        // 1回だけ待って再試行(一時的な通信エラーの可能性を考慮)
+        await new Promise(r=> setTimeout(r, 400));
+        continue;
+      }
+      // 2回目も失敗 → 初回起動、またはキーが存在しないものとして扱う
+      console.warn('よみこみに しっぱいしました(初回起動として あつかいます)', e);
+    }
+  }
+}
+let saveTimer = null;
+let saveInFlight = false;
+let saveFailed = false;
+
+function saveState(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(()=> attemptSave(0), 120);
+}
+
+async function attemptSave(retryCount){
+  if(saveInFlight){
+    // 既に保存中なら、終わったあとにもう一度スケジュールし直す
+    saveTimer = setTimeout(()=> attemptSave(0), 300);
+    return;
+  }
+  saveInFlight = true;
+  try{
+    const result = await window.storage.set(STORAGE_KEY, JSON.stringify(state), false);
+    if(!result){ throw new Error('Storage set returned no result'); }
+    saveFailed = false;
+  }catch(e){
+    console.error(`保存に失敗しました(試行 ${retryCount+1}回目)`, e);
+    if(retryCount < 2){
+      // 少しずつ間隔をあけて自動リトライ(子どもには何も見せない)
+      const delay = 400 * Math.pow(2, retryCount); // 400ms → 800ms → 1600ms
+      saveInFlight = false;
+      setTimeout(()=> attemptSave(retryCount+1), delay);
+      return;
+    }
+    // 3回失敗した場合は諦める。データはメモリ上には残っているので
+    // このセッション内の操作は継続できるが、保護者画面にだけ小さく知らせる。
+    saveFailed = true;
+    updateSaveWarningBanner();
+  }
+  saveInFlight = false;
+}
+
+function updateSaveWarningBanner(){
+  const banner = document.getElementById('saveWarningBanner');
+  if(!banner) return;
+  banner.style.display = saveFailed ? 'block' : 'none';
+}
+
+/* ---------------- ユーティリティ ---------------- */
+function booksReadCount(){ return state.books.length; }
+function currentStage(){
+  const n = Math.min(Math.max(booksReadCount(),0),100);
+  let s = STAGES[0];
+  for(const st of STAGES){ if(n >= st.threshold) s = st; }
+  return s;
+}
+function todaysPhrase(){
+  const start = new Date(new Date().getFullYear(),0,0);
+  const diff = new Date() - start;
+  const dayOfYear = Math.floor(diff / 86400000);
+  return DAILY_PHRASES[dayOfYear % DAILY_PHRASES.length];
+}
+function isToday(dateStr){
+  if(!dateStr) return false;
+  const d = new Date(dateStr), t = new Date();
+  return d.getFullYear()===t.getFullYear() && d.getMonth()===t.getMonth() && d.getDate()===t.getDate();
+}
+function fmtDate(dateStr){
+  const d = new Date(dateStr);
+  return `${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`;
+}
+function fmtDateShort(dateStr){
+  const d = new Date(dateStr);
+  return `${d.getMonth()+1}/${d.getDate()}`;
+}
+async function sha256Hex(str){
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+/* ---------------- ユニコーンSVG ---------------- */
+function unicornSVG(stageKey, opts={}){
+  const wings = STAGES.findIndex(s=>s.key===stageKey) >= 1;
+  const glowHorn = STAGES.findIndex(s=>s.key===stageKey) >= 2;
+  const crown = STAGES.findIndex(s=>s.key===stageKey) >= 3;
+  const isPrincessTier = ["princess","queen","rainbowGuardian"].includes(stageKey);
+  const bodyColor = isPrincessTier ? "#CCBFF2" : "#9ED9F5";
+  return `
+  <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+    ${wings ? `
+    <ellipse cx="46" cy="140" rx="34" ry="18" fill="#fff" opacity="0.9" transform="rotate(-14 46 140)"/>
+    <ellipse cx="154" cy="140" rx="34" ry="18" fill="#fff" opacity="0.9" transform="rotate(14 154 140)"/>` : ``}
+    <ellipse cx="100" cy="150" rx="52" ry="34" fill="${bodyColor}"/>
+    <circle cx="100" cy="98" r="46" fill="${bodyColor}"/>
+    <polygon points="100,44 108,70 92,70" fill="${glowHorn ? '#FFD35C':'#ffffff'}" ${glowHorn ? 'style="filter:drop-shadow(0 0 6px #FFD35C)"' : ''}/>
+    ${crown ? `<text x="100" y="52" font-size="22" text-anchor="middle">🌸</text>` : ``}
+    <circle cx="76" cy="112" r="6" fill="#FACCDB" opacity="0.85"/>
+    <circle cx="124" cy="112" r="6" fill="#FACCDB" opacity="0.85"/>
+    <circle cx="82" cy="96" r="7" fill="#2b2b2b"/>
+    <circle cx="118" cy="96" r="7" fill="#2b2b2b"/>
+    <circle cx="79" cy="93" r="2" fill="#fff"/>
+    <circle cx="115" cy="93" r="2" fill="#fff"/>
+  </svg>`;
+}
+
+/* ---------------- 雲背景 ---------------- */
+function initClouds(){
+  const layer = document.getElementById('cloudLayer');
+  const specs = [
+    {top:'6%', size:120, dur:34, opacity:0.9},
+    {top:'16%', size:80, dur:26, opacity:0.7},
+    {top:'2%', size:56, dur:20, opacity:0.6},
+  ];
+  layer.innerHTML='';
+  specs.forEach((s,i)=>{
+    const el = document.createElement('div');
+    el.className='cloud';
+    el.style.top = s.top;
+    el.style.width = s.size+'px';
+    el.style.height = (s.size*0.6)+'px';
+    el.style.opacity = s.opacity;
+    el.style.animationDuration = s.dur+'s';
+    el.style.animationDelay = (-i*7)+'s';
+    el.innerHTML = `<svg viewBox="0 0 64 40"><path d="M14 30c-7 0-12-5-12-11 0-5 4-10 10-10 2-6 8-9 14-9 7 0 13 5 14 11 6 0 10 5 10 10 0 5-5 9-11 9H14Z" fill="#fff"/></svg>`;
+    layer.appendChild(el);
+  });
+}
+
+/* ---------------- 画面遷移 ---------------- */
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('screen-'+id).classList.add('active');
+  renderAll();
+}
+document.querySelectorAll('[data-nav]').forEach(btn=>{
+  btn.addEventListener('click', ()=> showScreen(btn.dataset.nav));
+});
+
+/* ---------------- レンダリング ---------------- */
+function renderHome(){
+  const p = state.profile;
+  const stage = currentStage();
+  document.getElementById('unicornName').textContent = p.name;
+  document.getElementById('stageLabel').textContent = stage.title;
+  document.getElementById('phraseBubble').textContent = todaysPhrase();
+  document.getElementById('unicornWrap').innerHTML = unicornSVG(stage.key);
+  document.getElementById('candyHint').textContent = `⭐️ ほしキャンディ ${p.starCandy} こ ・ タップして あげてみよう`;
+  document.getElementById('progressText').textContent = `${booksReadCount()} / 100`;
+  document.getElementById('progressFill').style.width = Math.min(booksReadCount(),100)+'%';
+}
+
+function renderBookshelf(){
+  const sorted = [...state.books].sort((a,b)=> new Date(b.date) - new Date(a.date));
+  document.getElementById('bookshelfHeader').textContent = `${sorted.length} / 100 さつ`;
+  const list = document.getElementById('bookshelfList');
+  if(sorted.length===0){
+    list.innerHTML = `<div class="empty-state"><span class="emoji">📚</span>まだ ほんだなは からっぽ<br><span class="caption">ほんを よんで きろくしてみよう！</span></div>`;
+    return;
+  }
+  const emoji = {good:"😆",neutral:"🙂",bad:"😶"};
+  list.innerHTML = sorted.map(b=>`
+    <div class="book-row">
+      <span class="emoji">${emoji[b.rating]}</span>
+      <div class="info">
+        <div class="name">${escapeHtml(b.title)}</div>
+        <div class="date">${fmtDateShort(b.date)}</div>
+      </div>
+    </div>`).join('');
+}
+
+function renderFriends(){
+  const n = booksReadCount();
+  const grid = document.getElementById('friendsGrid');
+  grid.innerHTML = STAGES.map(st=>{
+    const unlocked = n >= st.threshold;
+    return `<div class="gallery-card ${unlocked?'':'locked'}">
+      ${unicornSVG(st.key)}
+      <div class="cap">${unlocked ? st.title : st.threshold+'さつで かいほう'}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderRewards(){
+  const n = booksReadCount();
+  const stampGrid = document.getElementById('stampGrid');
+  stampGrid.innerHTML = '';
+  for(let i=1;i<=10;i++){
+    const on = n >= i*10;
+    stampGrid.innerHTML += `<div class="stamp ${on?'on':''}">${on?'⭐️':'☆'}</div>`;
+  }
+  document.getElementById('masterEmoji').style.opacity = n>=100 ? 1 : 0.3;
+  document.getElementById('masterCaption').textContent = n>=100 ? 'かくとく ずみ！' : '100さつで もらえるよ';
+  document.getElementById('roomCaption').textContent = n>=100 ? 'ゆめの おへや かんせい！🎉' : '100さつで ゆめの おへやが かんせいするよ';
+  const fGrid = document.getElementById('furnitureGrid');
+  fGrid.innerHTML = FURNITURE.map(f=>{
+    const unlocked = n >= f.threshold;
+    return `<div class="furniture-card">
+      <span class="emoji">${unlocked ? f.emoji : '❔'}</span>
+      <span class="cap">${unlocked ? f.name : f.threshold+'さつ'}</span>
+    </div>`;
+  }).join('');
+}
+
+function renderGacha(){
+  document.getElementById('coinCount').textContent = state.profile.gachaCoin;
+  document.getElementById('freeGachaBtn').disabled = isToday(state.profile.lastFreeGachaDate);
+  document.getElementById('freeGachaBtn').textContent = isToday(state.profile.lastFreeGachaDate) ? 'また あした！' : 'むりょう ガチャ';
+  document.getElementById('coinGachaBtn').disabled = state.profile.gachaCoin <= 0;
+  const grid = document.getElementById('gachaCollectionGrid');
+  const sorted = [...state.gachaItems].sort((a,b)=> new Date(b.date)-new Date(a.date));
+  grid.innerHTML = sorted.map(item=>{
+    const kind = GACHA_KINDS.find(k=>k.key===item.kind);
+    return `<div class="furniture-card" style="min-height:56px;"><span class="emoji" style="font-size:26px;">${kind.emoji}</span></div>`;
+  }).join('') || `<div class="caption" style="grid-column:1/-1; text-align:center;">まだ なにも ないよ</div>`;
+}
+
+function renderParentDashboard(){
+  updateSaveWarningBanner();
+  const today = state.books.filter(b=>isToday(b.date)).length;
+  const weekAgo = Date.now() - 7*86400000;
+  const week = state.books.filter(b=> new Date(b.date).getTime() >= weekAgo).length;
+  const monthAgo = new Date(); monthAgo.setMonth(monthAgo.getMonth()-1);
+  const month = state.books.filter(b=> new Date(b.date) >= monthAgo).length;
+  document.getElementById('statToday').textContent = today+' さつ';
+  document.getElementById('statWeek').textContent = week+' さつ';
+  document.getElementById('statMonth').textContent = month+' さつ';
+  document.getElementById('statTotal').textContent = state.books.length+' さつ';
+
+  const emoji = {good:"😆",neutral:"🙂",bad:"😶"};
+  const sorted = [...state.books].sort((a,b)=> new Date(b.date)-new Date(a.date));
+  const list = document.getElementById('historyList');
+  list.innerHTML = sorted.length ? sorted.map(b=>`
+    <div class="history-row">
+      <span>${emoji[b.rating]}</span>
+      <div>
+        <div class="name">${escapeHtml(b.title)}</div>
+        <div class="date">${fmtDate(b.date)}</div>
+      </div>
+    </div>`).join('') : `<div class="caption">まだ きろくが ありません</div>`;
+}
+
+function escapeHtml(str){
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function renderAll(){
+  const active = document.querySelector('.screen.active').id;
+  if(active==='screen-home') renderHome();
+  if(active==='screen-bookshelf') renderBookshelf();
+  if(active==='screen-friends') renderFriends();
+  if(active==='screen-rewards') renderRewards();
+  if(active==='screen-gacha') renderGacha();
+  if(active==='screen-parentDashboard') renderParentDashboard();
+}
+
+/* ---------------- 読書登録フロー ---------------- */
+let regTitle = '';
+let regRating = null;
+
+function openBookRegistration(){
+  regTitle=''; regRating=null;
+  document.getElementById('titleInput').value='';
+  document.getElementById('regNextBtn').disabled = true;
+  document.querySelectorAll('#screen-bookReg .reg-step').forEach(s=>s.classList.remove('active'));
+  document.getElementById('regStepTitle').classList.add('active');
+  showScreen('bookReg');
+  setTimeout(()=> document.getElementById('titleInput').focus(), 200);
+}
+
+document.getElementById('readBtn').addEventListener('click', openBookRegistration);
+document.getElementById('regCloseBtn').addEventListener('click', ()=> showScreen('home'));
+document.getElementById('regCloseBtn2').addEventListener('click', ()=> showScreen('home'));
+
+document.getElementById('titleInput').addEventListener('input', (e)=>{
+  regTitle = e.target.value;
+  document.getElementById('regNextBtn').disabled = regTitle.trim().length===0;
+});
+
+document.getElementById('regNextBtn').addEventListener('click', ()=>{
+  if(!regTitle.trim()) return;
+  document.getElementById('regStepTitle').classList.remove('active');
+  document.getElementById('regStepRating').classList.add('active');
+});
+
+document.querySelectorAll('.rating-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    regRating = btn.dataset.rating;
+    saveBookAndReward();
+    document.getElementById('regStepRating').classList.remove('active');
+    document.getElementById('regStepReward').classList.add('active');
+    setTimeout(()=>{ showScreen('home'); }, 1600);
+  });
+});
+
+function saveBookAndReward(){
+  const book = { id: crypto.randomUUID(), title: regTitle.trim(), rating: regRating, date: new Date().toISOString() };
+  state.books.push(book);
+  state.profile.starCandy += 1;
+  state.profile.gachaCoin += 1;
+  saveState();
+  checkEvolution();
+}
+
+/* ---------------- 進化演出 ---------------- */
+function checkEvolution(){
+  const stage = currentStage();
+  const idx = STAGES.findIndex(s=>s.key===stage.key);
+  if(stage.threshold > state.profile.lastCelebratedStage){
+    showEvolutionOverlay(stage);
+  }
+}
+function showEvolutionOverlay(stage){
+  document.getElementById('evoUnicorn').innerHTML = unicornSVG(stage.key);
+  document.getElementById('evoStageName').textContent = stage.title;
+  const overlay = document.getElementById('evolutionOverlay');
+  const layer = document.getElementById('confettiLayer');
+  layer.innerHTML='';
+  const emojis = ["🎉","✨","⭐️","🎊","💫"];
+  for(let i=0;i<40;i++){
+    const p = document.createElement('div');
+    p.className='confetti-piece';
+    p.textContent = emojis[Math.floor(Math.random()*emojis.length)];
+    p.style.left = Math.random()*100+'%';
+    p.style.animationDuration = (1.4+Math.random()*1)+'s';
+    p.style.animationDelay = (Math.random()*0.4)+'s';
+    layer.appendChild(p);
+  }
+  overlay.classList.add('show');
+}
+document.getElementById('evoCloseBtn').addEventListener('click', ()=>{
+  const stage = currentStage();
+  state.profile.lastCelebratedStage = stage.threshold;
+  saveState();
+  document.getElementById('evolutionOverlay').classList.remove('show');
+});
+
+/* ---------------- キャンディを渡す ---------------- */
+document.getElementById('unicornWrap').addEventListener('click', ()=>{
+  if(state.profile.starCandy <= 0) return;
+  state.profile.starCandy -= 1;
+  saveState();
+  const wrap = document.getElementById('unicornWrap');
+  wrap.classList.add('celebrate');
+  setTimeout(()=> wrap.classList.remove('celebrate'), 500);
+  renderHome();
+});
+
+/* ---------------- ガチャ ---------------- */
+function performDraw(){
+  const kind = GACHA_KINDS[Math.floor(Math.random()*GACHA_KINDS.length)];
+  state.gachaItems.push({ id: crypto.randomUUID(), kind: kind.key, date: new Date().toISOString() });
+  saveState();
+  document.getElementById('gachaResultEmoji').textContent = kind.emoji;
+  document.getElementById('gachaResultLabel').textContent = kind.name;
+  const result = document.getElementById('gachaResult');
+  result.classList.add('show');
+  setTimeout(()=> result.classList.remove('show'), 1400);
+  renderGacha();
+}
+document.getElementById('freeGachaBtn').addEventListener('click', ()=>{
+  if(isToday(state.profile.lastFreeGachaDate)) return;
+  state.profile.lastFreeGachaDate = new Date().toISOString();
+  performDraw();
+});
+document.getElementById('coinGachaBtn').addEventListener('click', ()=>{
+  if(state.profile.gachaCoin<=0) return;
+  state.profile.gachaCoin -= 1;
+  performDraw();
+});
+
+/* ---------------- 保護者ゲート ---------------- */
+document.getElementById('parentEntryBtn').addEventListener('click', ()=>{
+  const hasPin = !!state.profile.pinHash;
+  document.getElementById('pinPrompt').textContent = hasPin ? 'PINコードを にゅうりょくしてください' : 'PINコードを せっていしてください';
+  document.getElementById('pinConfirmInput').style.display = hasPin ? 'none' : 'block';
+  document.getElementById('pinSubmitBtn').textContent = hasPin ? 'はいる' : 'せっていする';
+  document.getElementById('pinInput').value='';
+  document.getElementById('pinConfirmInput').value='';
+  document.getElementById('pinError').textContent='';
+  showScreen('parentGate');
+});
+
+document.getElementById('pinSubmitBtn').addEventListener('click', async ()=>{
+  const pin = document.getElementById('pinInput').value;
+  const errEl = document.getElementById('pinError');
+  if(!/^\d{4}$/.test(pin)){ errEl.textContent = '4桁の すうじを にゅうりょくしてください'; return; }
+
+  if(!state.profile.pinHash){
+    const confirm = document.getElementById('pinConfirmInput').value;
+    if(pin !== confirm){ errEl.textContent = 'PINが いっちしません'; return; }
+    state.profile.pinHash = await sha256Hex(pin);
+    saveState();
+    showScreen('parentDashboard');
+  } else {
+    const hash = await sha256Hex(pin);
+    if(hash === state.profile.pinHash){
+      showScreen('parentDashboard');
+    } else {
+      errEl.textContent = 'PINが ちがいます';
+      document.getElementById('pinInput').value='';
+    }
+  }
+});
+
+/* ---------------- 起動 ---------------- */
+(async function init(){
+  await loadState();
+  initClouds();
+  renderAll();
+})();
+</script>
+</body>
+</html>
